@@ -1,4 +1,5 @@
 """Optional UI verification, using a real Chromium via Playwright."""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -9,15 +10,25 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def browser_check():
-    # Launch the documented entry point and use its printed ephemeral port.
+def browser_check(production: bool = False):
+    # Run the WSGI callable that Vercel imports, or the dependency-free local CLI.
+    if production:
+        command = [sys.executable, "-c", """from wsgiref.simple_server import make_server
+from vercel_app import app
+with make_server("127.0.0.1", 0, app) as server:
+    print(f"Serving at http://127.0.0.1:{server.server_port}", flush=True)
+    server.serve_forever()
+"""]
+    else:
+        command = [sys.executable, "app.py", "--port", "0"]
     with subprocess.Popen(
-        [sys.executable, "app.py", "--port", "0"], cwd=ROOT,
+        command, cwd=ROOT,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     ) as server:
         try:
             entry = server.stdout.readline().strip().rsplit(" ", 1)[-1]
-            assert entry.startswith("http://127.0.0.1:"), entry
+            if not entry.startswith("http://127.0.0.1:"):
+                raise RuntimeError(f"Server failed to start: {server.stderr.read()}")
             binary = os.getenv("SIGNALSHELF_CHROMIUM")
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=binary)
@@ -26,6 +37,8 @@ def browser_check():
                     js_errors = []
                     page.on("pageerror", lambda error: js_errors.append(str(error)))
                     page.goto(entry)
+                    health = page.request.get(f"{entry}/api/health")
+                    assert health.ok and health.json() == {"status": "ok", "catalog_items": 36}
                     cards = page.locator("#recommendations li")
                     expect(cards).to_have_count(6)
                     expect(page.get_by_role("status")).to_contain_text("No interests yet")
@@ -78,8 +91,11 @@ def browser_check():
         finally:
             server.terminate()
             server.wait(timeout=8)
-    print("Chromium UI checks passed at desktop and mobile widths.")
+    server_name = "Vercel WSGI entry point" if production else "dependency-free CLI"
+    print(f"Chromium UI checks passed on the {server_name} at desktop and mobile widths.")
 
 
 if __name__ == "__main__":
-    browser_check()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--production", action="store_true", help="Serve the Vercel WSGI entry point locally.")
+    browser_check(parser.parse_args().production)

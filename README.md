@@ -11,7 +11,7 @@ SignalShelf makes that comparison visible. It is a cold-start ML demo with an ex
 3. Switch to **Most popular** to show an unchanged control group. Switch back to see the session settings restored, or undo individual actions in the feedback area.
 4. Split **Held-out ranking results** by number of declared interests. The sample count changes with the cohort, so you can see when a large score is based on few readers.
 
-The front end keeps feedback only on the current page. It does not create a profile or retrain the model. Local preview and verification are in [RUN.md](docs/RUN.md).
+The front end keeps feedback only on the current page. It does not create a profile or retrain the model. Local preview and verification are in [RUN.md](docs/RUN.md); hosted deployment is described in [DEPLOY.md](docs/DEPLOY.md).
 
 ## How the ranking works
 
@@ -31,4 +31,4 @@ The catalog is small and hand-tagged; the available explanations describe signal
 
 ## Design
 
-`recommender.py` contains the catalog, training and ranking logic; `app.py` serves read-only JSON and assets; `web/` contains the dependency-free browser interface. The trained parameters and holdout summary are fixed at startup. For each request, the service validates the bounded list of known topic/item IDs and applies its serving rules without mutable per-reader state.
+`recommender.py` contains the catalog, training and ranking logic; `http_routes.py` serves the same read-only responses to the dependency-free local app and the Vercel WSGI entry point; `web/` contains the browser interface. The trained parameters and holdout summary are fixed at startup. For each request, the service validates the bounded list of known topic/item IDs and applies its serving rules without mutable per-reader state.
