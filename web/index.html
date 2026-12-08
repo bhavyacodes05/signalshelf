@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SignalShelf — A cold-start recommender</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="wordmark" href="/"><span class="logo" aria-hidden="true">▟</span> Signal<span>Shelf</span></a>
+    <span class="mastnote"><i></i> LOCAL DEMO <span> / </span> SYNTHETIC DATA</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="hero">
+      <p class="eyebrow"><span></span> RECOMMENDATION LAB <span class="slash">/</span> EXPERIMENT 01</p>
+      <h1 id="hero">Good picks.<br><em>No history.</em></h1>
+      <p>Can a few declared interests beat the same top picks for everyone? Shape a new reader’s learning shelf and compare the two rankings.</p>
+    </section>
+    <section class="workspace" aria-label="Try the recommender">
+      <div class="control-panel">
+        <p class="eyebrow">01 / SET THE SIGNAL</p>
+        <h2>What are you into?</h2>
+        <p>Pick up to three interests. No login, clicks, or browsing history required.</p>
+        <div id="topics" class="topics" role="group" aria-label="Topic interests"></div>
+        <div class="resetrow"><span id="selected">0 selected</span><button id="reset" type="button" disabled>Clear all</button></div>
+      </div>
+      <div class="pop-panel">
+        <p class="eyebrow">02 / CHECK THE MODEL</p>
+        <h2>Held-out ranking results</h2>
+        <p id="evaluation-detail">Loading evaluation results.</p>
+        <div id="metrics" class="metrics"></div>
+        <details><summary>What do the metrics mean?</summary><p>NDCG@5 rewards placing relevant items nearer the top; Recall@5 measures the share of all relevant items found in the first five. Higher is better. These are mock results, not real-user outcomes.</p></details>
+      </div>
+    </section>
+    <section class="results" aria-labelledby="shelf-title">
+      <div class="results-head">
+        <div><p class="eyebrow">03 / THE SHELF</p><h2 id="shelf-title">Your learning queue</h2></div>
+        <div class="switch" role="group" aria-label="Ranking method">
+          <button id="personalized" type="button" aria-pressed="true">Personalized</button><button id="popular" type="button" aria-pressed="false">Most popular</button>
+        </div>
+      </div>
+      <p id="summary" role="status" aria-live="polite">Loading recommendations.</p>
+      <ol class="shelf" id="recommendations"></ol>
+    </section>
+  </main>
+  <footer><span>SignalShelf / cold-start ranking exercise</span><span>No account. No analytics. No external services.</span></footer>
+</body>
+</html>
