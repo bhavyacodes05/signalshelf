@@ -56,3 +56,33 @@ details p {margin:6px 0 0!important}
 footer {border-top:1px solid var(--line);padding:15px 0 25px;display:flex;justify-content:space-between;gap:12px}
 @media(max-width:800px){.workspace>div{padding:18px}.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){.mast,main,footer{width:calc(100% - 28px)}.intro{padding:36px 0 28px}.workspace,.shelf{grid-template-columns:1fr}.results-head{align-items:start;flex-direction:column}.mastnote{font-size:8px}footer{flex-direction:column}}
+
+/* Small controls sit close to the cards they affect. */
+.presets {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:16px}
+.presets>span, .measurement-row label>span {color:var(--muted);font:10px var(--mono);letter-spacing:.08em}
+.presets button,.card-actions button,.feedback-list button {font-size:12px;color:var(--signal);background:#25362b;border:1px solid #4c6755;border-radius:6px;padding:4px 7px}
+.presets button:hover,.card-actions button:hover,.feedback-list button:hover {color:#16241a;background:var(--signal)}
+.measurement-row {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.measurement-row label {display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.measurement-row select {color:var(--ink);background:#1a2729;border:1px solid #4c6755;border-radius:6px;padding:4px;font-size:12px}
+.measurement-row select:focus-visible {outline:3px solid var(--signal);outline-offset:2px}
+.retune {display:grid;grid-template-columns:minmax(170px, 1fr) minmax(0,3fr);gap:12px;margin:14px 0}
+.mix,.feedback {padding:11px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.mix {display:flex;align-items:flex-start;gap:7px;align-self:start;font-size:13px}
+.mix input {margin:3px 0 0;accent-color:var(--signal)}
+.mix input:focus-visible {outline:2px solid var(--signal);outline-offset:2px}
+.mix small {display:block;color:var(--muted);font-size:11px}
+.feedback-heading {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.feedback-heading .eyebrow {margin:0;font-size:10px}
+.feedback-heading button {background:none;color:var(--signal);border:0;font-size:11px;text-decoration:underline;padding:0}
+.feedback-heading button:disabled,.card-actions button:disabled {color:var(--muted);cursor:default;opacity:.54}
+.feedback-list {display:flex;gap:5px;flex-wrap:wrap}
+.feedback-list:not(:empty) {margin-top:5px}
+.feedback p {margin:3px 0 0;color:var(--muted);font-size:11px}
+.comparison {display:flex;gap:4px 8px;flex-wrap:wrap;margin-top:8px;font:9px var(--mono);color:var(--muted)}
+.comparison span {border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+.card-actions {display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.card-actions button[aria-pressed=true] {color:#142119;background:var(--signal)}
+#shelf-title:focus {outline:0}
+@media(max-width:930px){.measurement-row{display:block}}
+@media(max-width:550px){.retune{grid-template-columns:1fr}}

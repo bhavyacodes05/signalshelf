@@ -17,7 +17,7 @@
     <section class="intro" aria-labelledby="hero">
       <p class="eyebrow"><span></span> RECOMMENDATION LAB <span class="slash">/</span> EXPERIMENT 01</p>
       <h1 id="hero">Good picks.<br><em>No history.</em></h1>
-      <p>Can a few declared interests beat the same top picks for everyone? Shape a new reader’s learning shelf and compare the two rankings.</p>
+      <p>Can a few declared interests beat the same top picks for everyone? Shape a reader’s learning shelf, steer it with feedback, and see exactly what moved.</p>
     </section>
     <section class="workspace" aria-label="Try the recommender">
       <div class="control-panel">
@@ -26,20 +26,34 @@
         <p>Pick up to three interests. No login, clicks, or browsing history required.</p>
         <div id="topics" class="topics" role="group" aria-label="Topic interests"></div>
         <div class="resetrow"><span id="selected">0 selected</span><button id="reset" type="button" disabled>Clear all</button></div>
+        <div class="presets" role="group" aria-label="Example readers">
+          <span>TRY AN EXAMPLE</span><button type="button" data-profile="ml">ML learner</button><button type="button" data-profile="cloud,systems">Cloud builder</button>
+        </div>
       </div>
       <div class="pop-panel">
         <p class="eyebrow">02 / CHECK THE MODEL</p>
         <h2>Held-out ranking results</h2>
-        <p id="evaluation-detail">Loading evaluation results.</p>
+        <div class="measurement-row"><p id="evaluation-detail">Loading evaluation results.</p>
+          <label for="cohort" aria-label="Evaluation cohort"><span>COHORT</span>
+          <select id="cohort"><option value="0">All readers</option><option value="1">1 interest</option><option value="2">2 interests</option><option value="3">3 interests</option></select></label>
+        </div>
         <div id="metrics" class="metrics"></div>
-        <details><summary>What do the metrics mean?</summary><p>NDCG@5 rewards placing relevant items nearer the top; Recall@5 measures the share of all relevant items found in the first five. Higher is better. These are mock results, not real-user outcomes.</p></details>
+        <details><summary>What do the metrics mean?</summary><p>NDCG@5 rewards placing relevant items nearer the top; Recall@5 measures the share of all relevant items found in the first five. Higher is better. Small cohorts are especially noisy. This test excludes feedback and topic mixing; it measures the cold-start model alone on synthetic readers.</p></details>
       </div>
     </section>
     <section class="results" aria-labelledby="shelf-title">
       <div class="results-head">
-        <div><p class="eyebrow">03 / THE SHELF</p><h2 id="shelf-title">Your learning queue</h2></div>
+        <div><p class="eyebrow">03 / THE SHELF</p><h2 id="shelf-title" tabindex="-1">Your learning queue</h2></div>
         <div class="switch" role="group" aria-label="Ranking method">
           <button id="personalized" type="button" aria-pressed="true">Personalized</button><button id="popular" type="button" aria-pressed="false">Most popular</button>
+        </div>
+      </div>
+      <div class="retune">
+        <label class="mix"><input id="diverse" type="checkbox"><span><strong>Mix topics</strong><small>Prefer no more than two of one topic.</small></span></label>
+        <div class="feedback">
+          <div class="feedback-heading"><span class="eyebrow">SESSION FEEDBACK</span><button id="reset-feedback" type="button" disabled>Undo all</button></div>
+          <div id="feedback-list" class="feedback-list"></div>
+          <p id="feedback-hint">Like a card to boost its topic, or hide it to remove it. This clears when you reload.</p>
         </div>
       </div>
       <p id="summary" role="status" aria-live="polite">Loading recommendations.</p>

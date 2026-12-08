@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from recommender import MAX_TAGS, TOPICS, SignalShelf
+from recommender import MAX_FEEDBACK, MAX_TAGS, TOPICS, SignalShelf
 
 WEB = Path(__file__).parent / "web"
 ASSETS = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -39,22 +39,36 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/meta":
             self.json({"topics": [{"id": key, "label": value[0], "code": value[1]}
                                   for key, value in TOPICS.items()],
-                       "max_tags": MAX_TAGS, "metrics": self.server.shelf.metrics})
+                       "max_tags": MAX_TAGS, "max_feedback": MAX_FEEDBACK,
+                       "metrics": self.server.shelf.metrics})
         elif url.path == "/api/recommendations":
             try:
-                query = parse_qs(url.query, strict_parsing=True, max_num_fields=5, keep_blank_values=True)
+                query = parse_qs(url.query, strict_parsing=True, max_num_fields=16, keep_blank_values=True)
                 tags = tuple(dict.fromkeys(query.get("tag", [])))
+                liked = tuple(dict.fromkeys(query.get("like", [])))
+                hidden = tuple(dict.fromkeys(query.get("hide", [])))
                 methods = query.get("method", ["personalized"])
-                if (set(query) - {"tag", "method"} or len(methods) != 1 or len(tags) > MAX_TAGS
+                diversity = query.get("diverse", ["0"])
+                if (set(query) - {"tag", "method", "like", "hide", "diverse"}
+                        or len(methods) != 1 or len(tags) > MAX_TAGS
                         or any(tag not in TOPICS for tag in tags)
-                        or methods[0] not in {"personalized", "popular"}):
+                        or methods[0] not in {"personalized", "popular"}
+                        or diversity not in (["0"], ["1"])
+                        or len(liked) + len(hidden) > MAX_FEEDBACK or set(liked) & set(hidden)
+                        or any(item not in self.server.shelf.by_id for item in liked + hidden)):
                     raise ValueError
             except ValueError:
-                self.json({"error": "Choose up to three known tags and one valid ranking method."}, 400)
+                self.json({"error": "Invalid ranking request. Check interest tags, feedback IDs and options."}, 400)
                 return
-            method = methods[0] if tags else "popular"
-            self.json({"tags": tags, "method": method,
-                       "items": self.server.shelf.recommendations(tags, method)})
+            requested_method = methods[0]
+            personal = requested_method == "personalized"
+            method = "personalized" if personal and (tags or liked) else "popular"
+            self.json({"tags": tags, "method": method, "requested_method": requested_method,
+                       "applied_feedback": {"liked": len(liked) if personal else 0,
+                                            "hidden": len(hidden) if personal else 0,
+                                            "diverse": diversity == ["1"] and personal},
+                       "items": self.server.shelf.recommendations(
+                           tags, requested_method, liked=liked, hidden=hidden, diverse=diversity == ["1"])})
         else:
             self.json({"error": "Not found"}, 404)
 

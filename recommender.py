@@ -66,6 +66,9 @@ COLLECTION = {
 }
 FEATURES = ("bias", "primary_match", "related_match", "both_tags", "popular", "beginner")
 MAX_TAGS = 3
+MAX_FEEDBACK = 8
+DEMO_RESULT_COUNT = 6
+DIVERSITY_SOFT_CAP = 2
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,7 @@ def metrics_at_k(ranked: list[str], relevant: frozenset[str], k: int) -> tuple[f
 class SignalShelf:
     def __init__(self) -> None:
         self.items = catalog()
+        self.by_id = {item.id: item for item in self.items}
         # User IDs and RNG streams are strictly separate. Both methods see the same test users and catalog.
         train = synthetic_sessions(self.items, "train", 180, 82)
         test = synthetic_sessions(self.items, "test", 56, 299)
@@ -177,43 +181,118 @@ class SignalShelf:
         return sorted(self.items, key=lambda item: (-self.popularity[item.id], item.id))
 
     def evaluate(self, test: tuple[Session, ...], training_users: int) -> dict:
+        """Summarize the fixed holdout; live feedback and diversity never enter it."""
         k = 5
         evaluated = tuple(session for session in test if session.relevant)
         if not evaluated:
             raise ValueError("No test sessions with a relevant item")
-        methods = {}
-        for method in ("personalized", "popular"):
-            stats = [
-                metrics_at_k([i.id for i in self.ordered(s.interests, method)], s.relevant, k)
+        observations = {
+            method: [
+                (len(s.interests), *metrics_at_k(
+                    [i.id for i in self.ordered(s.interests, method)], s.relevant, k
+                ))
                 for s in evaluated
             ]
-            methods[method] = {
-                "ndcg": round(sum(ndcg for ndcg, _ in stats) / len(stats), 4),
-                "recall": round(sum(recall for _, recall in stats) / len(stats), 4),
-            }
-        return {
-            "k": k, "training_users": training_users, "test_users": len(test),
-            "evaluated_users": len(evaluated), "methods": methods,
+            for method in ("personalized", "popular")
         }
 
-    def recommendations(self, tags: tuple[str, ...], method: str) -> list[dict]:
-        effective_method = method if tags else "popular"
+        def aggregate(tag_count: int | None = None) -> dict:
+            methods = {}
+            for method, values in observations.items():
+                stats = [(ndcg, recall) for n, ndcg, recall in values
+                         if tag_count is None or n == tag_count]
+                methods[method] = {
+                    "ndcg": round(sum(ndcg for ndcg, _ in stats) / len(stats), 4) if stats else None,
+                    "recall": round(sum(recall for _, recall in stats) / len(stats), 4) if stats else None,
+                }
+            return methods
+
+        return {
+            "k": k, "training_users": training_users, "test_users": len(test),
+            "evaluated_users": len(evaluated), "methods": aggregate(),
+            "slices": [
+                {"tags": count, "evaluated_users": sum(len(s.interests) == count for s in evaluated),
+                 "methods": aggregate(count)}
+                for count in range(1, MAX_TAGS + 1)
+            ],
+        }
+
+    def feedback_boost(self, item: Item, liked: tuple[str, ...]) -> tuple[float, tuple[str, ...]]:
+        """Bound the hand-tuned effect; repeated themes do not stack endlessly."""
+        themes = {self.by_id[identifier].topic for identifier in liked}
+        # Do not reward the exact liked card simply for matching its own label.
+        if item.id in liked:
+            return 0., ()
+        direct = item.topic in themes
+        secondary = item.related in themes
+        used = tuple(topic for topic in (item.topic, item.related)
+                     if topic in themes)
+        return min(.55, .46 * direct + .24 * secondary), used
+
+    @staticmethod
+    def topical_mix(ranked: list[Item]) -> list[Item]:
+        """Prefer at most two per topic; backfill by original rank if necessary."""
+        preferred, overflow = [], []
+        seen: Counter[str] = Counter()
+        for item in ranked:
+            if seen[item.topic] < DIVERSITY_SOFT_CAP:
+                preferred.append(item)
+                seen[item.topic] += 1
+            else:
+                overflow.append(item)
+        return preferred + overflow
+
+    def recommendations(
+        self, tags: tuple[str, ...], method: str, *,
+        liked: tuple[str, ...] = (), hidden: tuple[str, ...] = (), diverse: bool = False
+    ) -> list[dict]:
+        # Baseline is a genuine control: no session signals or exclusions may alter it.
+        personal_view = method == "personalized"
+        effective_method = "personalized" if personal_view and (tags or liked) else "popular"
+        if not personal_view:
+            liked, hidden, diverse = (), (), False
+
+        popularity_ranks = {item.id: position for position, item in
+                            enumerate(self.ordered((), "popular"), 1)}
+        cold_start_ranks = {item.id: position for position, item in
+                            enumerate(self.ordered(tags, effective_method if tags else "popular"), 1)}
+        scored = {}
+        for item in self.items:
+            boost, themes = self.feedback_boost(item, liked)
+            score = (sigmoid(dot(self.weights, feature_vector(tags, item, self.popularity[item.id])) + boost)
+                     if effective_method == "personalized" else self.popularity[item.id])
+            scored[item.id] = score, themes
+
+        excluded = set(hidden)
+        ranked = sorted((item for item in self.items if item.id not in excluded),
+                        key=lambda item: (-scored[item.id][0], item.id))
+        unrestricted_ranks = {item.id: position for position, item in enumerate(ranked, 1)}
+        ordered = self.topical_mix(ranked) if diverse else ranked
+
         results = []
-        for index, item in enumerate(self.ordered(tags, effective_method)[:6], 1):
+        for index, item in enumerate(ordered[:DEMO_RESULT_COUNT], 1):
+            score, themes = scored[item.id]
             reasons = []
             if effective_method == "personalized":
                 if item.topic in tags:
                     reasons.append(f"Direct match: {TOPICS[item.topic][0]}")
                 if item.related in tags:
                     reasons.append(f"Related to: {TOPICS[item.related][0]}")
+                if themes:
+                    reasons.append("Matches liked topics: " + ", ".join(TOPICS[topic][0] for topic in themes))
+            if diverse and unrestricted_ranks[item.id] > index:
+                reasons.append("Moved up to vary topics")
             if not reasons:
                 reasons.append("Popular in the mock training cohort" if effective_method == "popular"
                                else "No tag match; ranked on other learned signals")
-            score = self.score(tags, item) if effective_method == "personalized" else self.popularity[item.id]
             results.append({
                 "id": item.id, "rank": index, "title": item.title, "topic": item.topic,
                 "label": TOPICS[item.topic][0], "code": TOPICS[item.topic][1],
                 "description": item.description, "minutes": item.minutes,
+                # Keep the original score field stable; document how it differs from an adjusted rank.
                 "score": round(score, 4), "reasons": reasons,
+                "cold_start_rank": cold_start_ranks[item.id],
+                "popularity_rank": popularity_ranks[item.id],
+                "unrestricted_rank": unrestricted_ranks[item.id],
             })
         return results
